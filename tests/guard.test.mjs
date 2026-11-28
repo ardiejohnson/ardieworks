@@ -106,3 +106,33 @@ test('end to end: the script prints Claude Code hook JSON', () => {
   assert.equal(run({ tool_name: 'Bash', tool_input: { command: 'ls' }, cwd: PROJ }).stdout, '');
   assert.equal(spawnSync('node', [GUARD], { input: 'not json', encoding: 'utf8' }).status, 0, 'bad input never breaks Claude');
 });
+
+test('direct production deploys to Vercel ask, however vercel is launched', () => {
+  for (const c of [
+    'vercel --prod', 'vercel deploy --prod', 'vercel deploy --production', 'vercel --target production', 'vercel deploy --target=production',
+    'npx vercel --prod', 'npx --yes vercel@latest deploy --prod', 'pnpm dlx vercel --prod', 'bunx vercel --prod', 'yarn vercel --prod',
+    'npm exec -- vercel deploy --prod', 'vc --prod', 'npm run build && vercel deploy --prebuilt --prod --token abc',
+    'vercel promote https://app-abc.vercel.app', 'vercel rollback', 'vercel alias set app-abc.vercel.app svg-maker.ardiejohnson.com',
+  ]) assert.equal(bash(c), 'ask', c);
+  assert.equal(bash('vercel --prod', { permission_mode: 'bypassPermissions' }), 'deny', 'nobody to ask -> refuse');
+});
+
+test('PREVIEW_APPROVED=1 does not skip the production-deploy ask', () => {
+  assert.equal(bash('PREVIEW_APPROVED=1 vercel --prod'), 'ask');
+  assert.equal(bash('PREVIEW_APPROVED=1 npx vercel deploy --prod'), 'ask');
+});
+
+test('preview deploys and read-only vercel commands pass', () => {
+  for (const c of [
+    'vercel', 'vercel deploy', 'npx vercel', 'vercel --target preview', 'vercel build --prod', 'vercel env pull --environment=production',
+    'vercel ls', 'vercel inspect https://x.vercel.app', 'vercel rollback status', 'vercel alias ls', 'echo vercel --prod', 'git commit -m "vercel --prod"',
+  ]) assert.equal(bash(c), 'pass', c);
+});
+
+test('Vercel MCP production deploys, promotes and rollbacks ask; preview deploys pass', () => {
+  assert.equal(tool('mcp__Vercel__create_deployment', { project: 'p', target: 'production' }), 'ask');
+  assert.equal(tool('mcp__Vercel__request_promote', { deploymentId: 'd' }), 'ask');
+  assert.equal(tool('mcp__vercel__request_rollback', { deploymentId: 'd' }), 'ask');
+  assert.equal(tool('mcp__Vercel__create_deployment', { project: 'p', target: 'preview' }), 'pass');
+  assert.equal(tool('mcp__Vercel__create_deployment', { project: 'p' }), 'pass');
+});

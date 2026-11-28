@@ -91,9 +91,15 @@ rules below with something Claude can't talk its way past:
   outside the project (or of the project root or `.git`), every kind of force
   push, any push that lands on `main`/`master`, deleting a repo, and making a
   repo public. It asks first (one tap) before `gh pr merge`, `git reset --hard`,
-  and any Supabase write — `apply_migration`, non-read-only `execute_sql`,
-  `deploy_edge_function` — on a project that isn't listed as safe. With
-  permission prompts switched off, those "asks" become refusals.
+  any direct production deploy to Vercel (`vercel --prod`, `vercel deploy --prod`,
+  `--target production`, `vercel promote`/`rollback`/`alias set`, via `npx`,
+  `pnpm dlx`, `bunx` and the like, or the Vercel connector), and any Supabase
+  write — `apply_migration`, non-read-only `execute_sql`,
+  `deploy_edge_function` — on a project that isn't listed as safe. Preview
+  deploys pass. With permission prompts switched off, those "asks" become
+  refusals. There is no self-serve bypass: putting `PREVIEW_APPROVED=1` in
+  front of a command no longer skips anything, because Ardie's tap is the
+  sign-off.
 - **stop check** runs the app's `typecheck`, `lint`, `test` and `build`
   scripts (whichever exist) before Claude may say it's done, and sends Claude
   back to fix a failure. It skips sessions that changed nothing, static apps,
