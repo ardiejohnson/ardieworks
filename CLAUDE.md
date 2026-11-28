@@ -106,6 +106,14 @@ in `~/.claude/ardieworks-guard.json` on Ardie's laptop — never in a repo:
 `{ "supabase": { "safeProjectRefs": ["<ref>"] } }`. Everything else counts as
 production. Claude is not allowed to edit that file.
 
+**Where they run.** Each app repo carries its own copy (`.claude/hooks/` plus the
+`hooks` block of `.claude/settings.json`), so they travel with the repo: Claude
+Code on the web and phone runs them in any session opened on that one repo, and
+the laptop runs them too. The plugin copy covers laptop work in repos that
+haven't been synced yet (web sessions don't load plugins, which is why the repo
+copy matters). A web session opened on several repos at once runs no repo's
+hooks, so keep risky work to single-repo sessions.
+
 If the guard blocks something you genuinely need, say what and why to Ardie;
 don't look for a way around it.
 <!-- /ardieworks:guardrails -->
