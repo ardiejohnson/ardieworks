@@ -15,7 +15,13 @@
 //   - Supabase MCP writes (apply_migration, execute_sql, deploy_edge_function)
 //     against a production project — asks first, or refuses with nobody there
 // What it asks about (one tap): git reset --hard, gh pr merge, HTTP DELETE via
-// gh api, merging a PR via the GitHub MCP.
+// gh api, merging a PR via the GitHub MCP, and anything that changes what's
+// live on Vercel without a merge: `vercel --prod` / `deploy --prod` /
+// `--target production` (however it's launched: npx, pnpm dlx, bunx, yarn,
+// npm exec, vc), `vercel promote`, `rollback`, `alias set`, and the Vercel
+// MCP's production deploy / promote / rollback. Preview deploys pass.
+// PREVIEW_APPROVED=1 in front of a command does not skip this ask: the tap is
+// the sign-off, because Claude can type the variable itself.
 //
 // Production Supabase projects: every project counts as production unless its
 // ref is listed as safe in ~/.claude/ardieworks-guard.json (never in a repo):
@@ -94,6 +100,10 @@ export function decide(input, env = process.env) {
       return deny(`that GitHub write would land on ${branch || 'the default branch'}. Write to a feature branch and open a PR instead (branch -> PR -> preview -> merge).`);
     }
     return null;
+  }
+  if (/^mcp__.*vercel.*__(request_promote|request_rollback)$/i.test(tool) ||
+      (/^mcp__.*vercel.*__create_deployment$/i.test(tool) && /^prod/i.test(String(ti.target || '')))) {
+    return askOrDeny(ctx, PROD_DEPLOY);
   }
   if (/^mcp__.*github.*__merge_pull_request$/i.test(tool)) {
     return askOrDeny(ctx, 'merging a PR ships it to production. Confirm Ardie approved this PR.');
@@ -238,6 +248,10 @@ export function checkBash(command, ctx) {
     else if (name === 'find') r = checkFind(t, { ...ctx, cwd });
     else if (name === 'git') r = checkGit(t, { ...ctx, cwd });
     else if (name === 'gh') r = checkGh(t, ctx);
+    else {
+      const v = vercelArgs(t);
+      if (v) r = checkVercel(v, ctx);
+    }
     if (!r && t.some((x) => x.includes(GUARD_CONFIG)) && !['cat', 'less', 'head', 'tail', 'jq', 'grep'].includes(name)) {
       r = deny(`${GUARD_CONFIG} decides which databases count as production. Only Ardie edits it, by hand.`);
     }
@@ -397,6 +411,53 @@ function checkGh(t, ctx) {
     const m = t.findIndex((a) => a === '-X' || a === '--method');
     const method = m > 0 ? t[m + 1] : (t.find((a) => /^(-X|--method=)/.test(a)) || '').replace(/^(-X|--method=)/, '');
     if (/^delete$/i.test(method || '')) return askOrDeny(ctx, 'this GitHub API call deletes something.');
+  }
+  return null;
+}
+
+// ---------- Vercel ----------
+
+const PROD_DEPLOY = 'this puts a build live on production without going through a PR. ' +
+  'The normal path is branch -> PR -> preview -> merge; go direct only if Ardie said "ship it" or production is broken.';
+
+// Returns the vercel CLI's own arguments if this command runs it, however it
+// is launched (vercel, vc, npx, bunx, pnpm/yarn dlx or exec, npm exec/x, yarn).
+function vercelArgs(t) {
+  const isVercel = (x) => /^(vercel|vc)(@.*)?$/.test(path.basename(x || ''));
+  if (isVercel(t[0])) return t.slice(1);
+  const name = path.basename(t[0]);
+  let i = 1;
+  if (['pnpm', 'yarn', 'npm', 'bun'].includes(name)) {
+    if (['dlx', 'exec', 'x'].includes(t[1])) i = 2;
+    else if (name !== 'yarn' && name !== 'pnpm') return null;
+  } else if (!['npx', 'bunx', 'pnpx'].includes(name)) return null;
+  while (i < t.length && t[i].startsWith('-') && !isVercel(t[i])) {
+    const f = t[i++];
+    if (['-p', '--package', '-c', '--call'].includes(f)) i++;
+    if (f === '--') break;
+  }
+  return isVercel(t[i]) ? t.slice(i + 1) : null;
+}
+
+// Subcommands that never put anything live (`vercel build --prod` only builds
+// locally; `pull`/`env` read settings).
+const VERCEL_SAFE = new Set(['build', 'pull', 'env', 'logs', 'inspect', 'ls', 'list', 'dev', 'link', 'login', 'logout',
+  'whoami', 'help', 'open', 'projects', 'project', 'teams', 'domains', 'certs', 'dns', 'git', 'bisect', 'switch']);
+
+function checkVercel(args, ctx) {
+  const pos = []; let prod = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--prod' || a === '--production' || /^--target=prod/i.test(a)) prod = true;
+    else if (a === '--target') { if (/^prod/i.test(args[i + 1] || '')) prod = true; i++; }
+    else if (['--scope', '--token', '-t', '--cwd', '--local-config', '-A', '--global-config', '-Q', '--team', '-S'].includes(a)) i++;
+    else if (!a.startsWith('-')) pos.push(a);
+  }
+  const [sub, next] = pos;
+  if (prod && !VERCEL_SAFE.has(sub)) return askOrDeny(ctx, PROD_DEPLOY);
+  if ((sub === 'promote' || sub === 'rollback') && next !== 'status') return askOrDeny(ctx, PROD_DEPLOY);
+  if (sub === 'alias' && next && !['ls', 'list', 'rm', 'remove', 'help'].includes(next)) {
+    return askOrDeny(ctx, 'pointing a domain at a deployment changes what the live site shows. Confirm Ardie wants this.');
   }
   return null;
 }
