@@ -105,7 +105,9 @@ rules below with something Claude can't talk its way past:
   scripts (whichever exist) before Claude may say it's done, and sends Claude
   back to fix a failure. It skips sessions that changed nothing, static apps,
   and repos without `node_modules`, and gives up with a warning after 3 tries.
-  An app can narrow it in `.claude/ardieworks.json`:
+  A Flutter app (`pubspec.yaml`, no `package.json`) gets only `flutter analyze`
+  (skipped when flutter isn't installed): its tests and web build take ~20
+  minutes, and CI runs them on every PR. An app can narrow it in `.claude/ardieworks.json`:
   `{ "stopCheck": { "scripts": ["typecheck", "build"] } }` (or `"enabled": false`).
 
 Which Supabase projects are safe to write to (staging, branches) is listed only

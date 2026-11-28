@@ -50,7 +50,7 @@ Existing app repos (laptop, needs `gh` signed in):
 | `CLAUDE.md` | Canonical portfolio conventions (stack, shipping rules, repo↔subdomain table) |
 | `plugins/ardieworks/agents/` | The agency: builder, backend, reviewer, preview, promote, new-app, **launch** |
 | `plugins/ardieworks/skills/` | The skills: **go-live**, **audit-app**, **starting-an-app-from-chat**, **portfolio-status**, **fewer-prompts** |
-| `plugins/ardieworks/hooks/` | Guardrail hooks: `guard.mjs` (blocks risky commands and live-database writes) and `stop-check.mjs` (build/lint/tests before "done"). See CLAUDE.md, Guardrails |
+| `plugins/ardieworks/hooks/` | Guardrail hooks: `guard.mjs` (blocks risky commands and live-database writes) and `stop-check.mjs` (build/lint/tests before "done"; `flutter analyze` for Flutter apps). See CLAUDE.md, Guardrails |
 | `template/` | Files every new app is born with: CI workflow, permissions allowlist + hooks block, the HomeButton pill (React + static) |
 | `scripts/sync-template.sh` | Pushes canonical files into `app-template` |
 | `scripts/sync-agents.sh` | Brings existing app repos up to date (dry run by default; `--repo NAME --apply` opens a PR) |

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pickScripts } from '../plugins/ardieworks/hooks/stop-check.mjs';
@@ -18,8 +18,8 @@ function makeApp(scripts) {
   execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init']);
   return dir;
 }
-const run = (dir, payload = {}, args = []) => {
-  const r = spawnSync('node', [STOP, ...args], { input: JSON.stringify({ session_id: 's1', ...payload }), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dir } });
+const run = (dir, payload = {}, args = [], env = {}) => {
+  const r = spawnSync('node', [STOP, ...args], { input: JSON.stringify({ session_id: 's1', ...payload }), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dir, ...env } });
   return r.stdout ? JSON.parse(r.stdout) : null;
 };
 
@@ -84,4 +84,67 @@ test('plugin copy stays out of non-ArdieWorks projects', () => {
   const dir = makeApp({ build: 'node -e "process.exit(1)"' });
   writeFileSync(path.join(dir, 'App.tsx'), 'changed');
   assert.equal(run(dir, {}, ['--plugin']), null);
+});
+
+// A Flutter app: pubspec.yaml, no package.json. A stand-in `flutter` on PATH
+// records its arguments and exits with the code given.
+function makeFlutterApp() {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'aw-flutter-'));
+  execFileSync('git', ['init', '-q', '-b', 'feature/x', dir]);
+  writeFileSync(path.join(dir, 'pubspec.yaml'), 'name: x\n');
+  writeFileSync(path.join(dir, '.gitignore'), 'flutter-args.txt\n');
+  execFileSync('git', ['-C', dir, 'add', '-A']);
+  execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init']);
+  return dir;
+}
+function fakeFlutter(dir, exitCode) {
+  const bin = mkdtempSync(path.join(os.tmpdir(), 'aw-bin-'));
+  const f = path.join(bin, 'flutter');
+  writeFileSync(f, `#!/bin/sh\necho "$@" >> "${path.join(dir, 'flutter-args.txt')}"\necho "error - Undefined name 'foo' - lib/main.dart:3:1"\nexit ${exitCode}\n`);
+  chmodSync(f, 0o755);
+  return { PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+}
+// PATH without any real flutter, so "no flutter" holds on any machine.
+const pathWithoutFlutter = () => ({
+  PATH: (process.env.PATH || '').split(path.delimiter).filter((d) => d && !existsSync(path.join(d, 'flutter'))).join(path.delimiter),
+});
+
+test('a Flutter app runs only flutter analyze, and a failure blocks', () => {
+  const dir = makeFlutterApp();
+  const env = fakeFlutter(dir, 1);
+  run(dir, {}, ['--session-start'], env);
+  writeFileSync(path.join(dir, 'main.dart'), 'changed');
+  const out = run(dir, {}, [], env);
+  assert.equal(out.decision, 'block');
+  assert.match(out.reason, /flutter analyze/);
+  assert.match(out.reason, /Undefined name/);
+  assert.equal(readFileSync(path.join(dir, 'flutter-args.txt'), 'utf8'), 'analyze\n', 'no test, no build');
+});
+
+test('a Flutter app that analyzes clean lets Claude stop', () => {
+  const dir = makeFlutterApp();
+  const env = fakeFlutter(dir, 0);
+  run(dir, {}, ['--session-start'], env);
+  writeFileSync(path.join(dir, 'main.dart'), 'changed');
+  assert.equal(run(dir, {}, [], env), null);
+  assert.equal(readFileSync(path.join(dir, 'flutter-args.txt'), 'utf8'), 'analyze\n');
+});
+
+test('a Flutter app with no flutter on PATH is skipped quietly', () => {
+  const dir = makeFlutterApp();
+  run(dir, {}, ['--session-start'], pathWithoutFlutter());
+  writeFileSync(path.join(dir, 'main.dart'), 'changed');
+  const r = spawnSync(process.execPath, [STOP], { input: '{"session_id":"s1"}', encoding: 'utf8', env: { ...process.env, ...pathWithoutFlutter(), CLAUDE_PROJECT_DIR: dir } });
+  assert.equal(r.stdout, '');
+  assert.equal(r.stderr, '');
+});
+
+test('a Flutter app that opted out is skipped', () => {
+  const dir = makeFlutterApp();
+  const env = fakeFlutter(dir, 1);
+  writeFileSync(path.join(dir, 'main.dart'), 'changed');
+  mkdirSync(path.join(dir, '.claude'));
+  writeFileSync(path.join(dir, '.claude', 'ardieworks.json'), JSON.stringify({ stopCheck: { enabled: false } }));
+  assert.equal(run(dir, {}, [], env), null);
+  assert.equal(existsSync(path.join(dir, 'flutter-args.txt')), false);
 });
