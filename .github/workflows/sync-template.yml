@@ -15,6 +15,7 @@ on:
       - 'CLAUDE.md'
       - 'plugins/ardieworks/agents/**'
       - 'plugins/ardieworks/skills/**'
+      - 'plugins/ardieworks/hooks/**'
       - 'template/**'
       - 'scripts/sync-template.sh'
   workflow_dispatch:

@@ -1,0 +1,20 @@
+# Runs the harness tests (guard hook, stop check, sync merge) on every PR.
+name: test
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: git config --global init.defaultBranch main
+      - run: node --test tests/*.test.mjs
+      - name: Hooks config is valid JSON
+        run: jq empty plugins/ardieworks/hooks/hooks.json template/.claude/settings.json .claude/settings.json

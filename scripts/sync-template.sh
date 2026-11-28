@@ -31,7 +31,11 @@ for skill in "$HQ"/plugins/ardieworks/skills/*/; do
   cp -R "$skill" "$TEMPLATE/.claude/skills/$name"
 done
 
-# Permissions allowlist (fewer prompts in template-born repos)
+# Guardrail hooks (guard + stop check). settings.json below points at these.
+mkdir -p "$TEMPLATE/.claude/hooks"
+cp "$HQ"/plugins/ardieworks/hooks/*.mjs "$TEMPLATE/.claude/hooks/"
+
+# Permissions allowlist + hooks block (fewer prompts, same guardrails)
 cp "$HQ/template/.claude/settings.json" "$TEMPLATE/.claude/settings.json"
 
 # CI check — makes "checks are green" enforceable on every PR
@@ -43,5 +47,5 @@ mkdir -p "$TEMPLATE/src"
 cp "$HQ/template/src/HomeButton.tsx" "$TEMPLATE/src/HomeButton.tsx"
 cp "$HQ/template/home-button.html" "$TEMPLATE/home-button.html"
 
-echo "Synced agents + skills + CLAUDE.md + settings + CI + HomeButton -> $TEMPLATE"
+echo "Synced agents + skills + hooks + CLAUDE.md + settings + CI + HomeButton -> $TEMPLATE"
 echo "Next: cd $TEMPLATE && git checkout -b sync-ardieworks && git diff"

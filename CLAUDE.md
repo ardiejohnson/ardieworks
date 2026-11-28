@@ -61,12 +61,15 @@ inside an app repo; the next sync overwrites the change.
 The pipe runs one way:
 
 ```
-ardieworks HQ  --sync-template Action-->  app-template  --sync-agents.sh-->  17 app repos
+ardieworks HQ  --sync-template Action-->  app-template   (new apps are born current)
+              \--scripts/sync-agents.sh-->  existing app repos (one PR each)
 ```
 
-To change an agent, skill, or hook: edit it here, let the Action carry it to
-`app-template`, then run `sync-agents.sh`. A session working inside an app repo
-owns that repo's **application code**; `.claude/` travels down from HQ.
+To change an agent, skill, or hook: edit it here and merge; the Action carries
+it to `app-template`. Then run `scripts/sync-agents.sh` from a checkout of this
+repo (dry run by default; `--repo <name> --apply` opens a PR in one repo). A
+session working inside an app repo owns that repo's **application code**;
+`.claude/` travels down from HQ.
 
 Two escape hatches: put `ardieworks-sync: skip` in a file to pin it in one repo,
 and note that `sync-agents.sh` only ever merges the `hooks` key of
@@ -74,9 +77,38 @@ and note that `sync-agents.sh` only ever merges the `hooks` key of
 app-specific docs are never touched.
 
 Targets are **discovered, not hardcoded**: every non-archived `ardiejohnson`
-repo containing `.claude/agents/`, minus the exclude list. Two hand-maintained
+repo containing `.claude/agents/`, minus `scripts/sync-agents.exclude`. Two hand-maintained
 lists are what let the portfolio drift into three different states.
 <!-- /ardieworks:ownership -->
+
+<!-- ardieworks:guardrails -->
+## Guardrails (hooks that run on every tool call)
+
+Two small scripts in `.claude/hooks/` (and in the laptop plugin) back up the
+rules below with something Claude can't talk its way past:
+
+- **guard** checks each command before it runs. It refuses recursive deletes
+  outside the project (or of the project root or `.git`), every kind of force
+  push, any push that lands on `main`/`master`, deleting a repo, and making a
+  repo public. It asks first (one tap) before `gh pr merge`, `git reset --hard`,
+  and any Supabase write — `apply_migration`, non-read-only `execute_sql`,
+  `deploy_edge_function` — on a project that isn't listed as safe. With
+  permission prompts switched off, those "asks" become refusals.
+- **stop check** runs the app's `typecheck`, `lint`, `test` and `build`
+  scripts (whichever exist) before Claude may say it's done, and sends Claude
+  back to fix a failure. It skips sessions that changed nothing, static apps,
+  and repos without `node_modules`, and gives up with a warning after 3 tries.
+  An app can narrow it in `.claude/ardieworks.json`:
+  `{ "stopCheck": { "scripts": ["typecheck", "build"] } }` (or `"enabled": false`).
+
+Which Supabase projects are safe to write to (staging, branches) is listed only
+in `~/.claude/ardieworks-guard.json` on Ardie's laptop — never in a repo:
+`{ "supabase": { "safeProjectRefs": ["<ref>"] } }`. Everything else counts as
+production. Claude is not allowed to edit that file.
+
+If the guard blocks something you genuinely need, say what and why to Ardie;
+don't look for a way around it.
+<!-- /ardieworks:guardrails -->
 
 ## The agents
 Canonical in the `ardieworks` repo under `plugins/ardieworks/agents/`; app repos carry a synced copy in `.claude/agents/`. Delegate to them by role:
@@ -150,7 +182,7 @@ After that it's a normal portfolio app: preview -> review -> promote, from anywh
 
 ## Hard rules
 - **Always give me a preview link for QA — automatically, without asking.** Any user-facing change ends by running the preview agent and pasting the clickable preview URL. Never ask permission to open a preview; never leave me to request the link.
-- **Never push directly to `main`** — always go through a branch, a PR, and a merge.
+- **Never push directly to `main`** — always go through a branch, a PR, and a merge. (The guard hook enforces this.)
 - **Never design without a point of view.** Read `DESIGN.md` and run the **app-design** skill before UI work — messaging first (what this is, whose problem it solves, what to tap first), then craft. If there's no `DESIGN.md` yet, write it with me first.
 - **Never deploy a broken build.** Run `npm run build` first (skip for static single-file apps).
 - **New repos are created private** (see visibility policy above).

@@ -9,5 +9,19 @@
       "Bash(git -C * log *)",
       "Bash(git -C * diff *)"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|mcp__.*[Ss]upabase.*__(apply_migration|execute_sql|deploy_edge_function)|mcp__.*[Gg]it[Hh]ub.*__(push_files|create_or_update_file|delete_file|merge_pull_request)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/plugins/ardieworks/hooks/guard.mjs",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
   }
 }
