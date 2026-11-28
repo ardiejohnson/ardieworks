@@ -71,7 +71,8 @@ repo (dry run by default; `--repo <name> --apply` opens a PR in one repo). A
 session working inside an app repo owns that repo's **application code**;
 `.claude/` travels down from HQ.
 
-Two escape hatches: put `ardieworks-sync: skip` in a file to pin it in one repo,
+Two escape hatches: put `ardieworks-sync: skip` on a line of its own in a file
+(a comment like `<!-- ardieworks-sync: skip -->` is fine) to pin it in one repo,
 and note that `sync-agents.sh` only ever merges the `hooks` key of
 `settings.json` and the marked block of `CLAUDE.md` — per-repo permissions and
 app-specific docs are never touched.

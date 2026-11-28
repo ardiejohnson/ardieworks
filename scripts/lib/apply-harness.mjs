@@ -13,7 +13,9 @@
 //                                   permission stays as the repo has it
 //   CLAUDE.md                       ONLY the <!-- ardieworks:NAME --> blocks;
 //                                   a block the app lacks is appended at the end
-// Any file containing "ardieworks-sync: skip" is left exactly as it is.
+// A file with "ardieworks-sync: skip" on a line of its own is left exactly as
+// it is. Comment marks around it are fine (<!-- -->, #, //, /* */); prose that
+// only mentions the phrase, like CLAUDE.md's own docs, does not pin a file.
 // Prints one line per change; prints nothing else.
 
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -26,7 +28,11 @@ const SKIP = 'ardieworks-sync: skip';
 export const RETIRED_ALLOW = ['Bash(security find-internet-password:*)'];
 
 const read = (p) => { try { return readFileSync(p, 'utf8'); } catch { return null; } };
-const pinned = (p) => (read(p) || '').includes(SKIP);
+// Strip comment wrappers and spaces from a line; what's left must be the marker.
+const COMMENT_WRAP = /^\s*(?:<!--|\/\*+|\/\/+|#+|\*)?\s*|\s*(?:-->|\*+\/)?\s*$/g;
+export const isPinnedText = (text) =>
+  (text || '').split(/\r?\n/).some((line) => line.replace(COMMENT_WRAP, '') === SKIP);
+const pinned = (p) => isPinnedText(read(p));
 
 function writeIfChanged(file, content, log, label) {
   const before = read(file);

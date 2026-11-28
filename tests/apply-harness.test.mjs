@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { applyHarness, mergeClaudeMd, mergeSettings } from '../scripts/lib/apply-harness.mjs';
+import { applyHarness, isPinnedText, mergeClaudeMd, mergeSettings } from '../scripts/lib/apply-harness.mjs';
 
 test('settings: replaces only the hooks key and retired rules, keeps app permissions', () => {
   const app = JSON.stringify({
@@ -51,4 +51,27 @@ test('full apply on a fake app repo: adds harness, leaves app files and pinned f
   assert.match(md, /keep me/);
   assert.match(md, /ardieworks:ownership/);
   assert.deepEqual(applyHarness(app).filter((l) => !l.startsWith('pinned')), [], 'second run changes nothing');
+});
+
+test('pin marker counts only on a line of its own, not in prose that mentions it', () => {
+  assert.equal(isPinnedText('custom\nardieworks-sync: skip\n'), true);
+  assert.equal(isPinnedText('<!-- ardieworks-sync: skip -->\n# Notes'), true);
+  assert.equal(isPinnedText('// ardieworks-sync: skip'), true);
+  assert.equal(isPinnedText('  # ardieworks-sync: skip  '), true);
+  assert.equal(isPinnedText('/* ardieworks-sync: skip */'), true);
+  assert.equal(isPinnedText('Two escape hatches: put `ardieworks-sync: skip` in a file to pin it'), false);
+  assert.equal(isPinnedText('(To pin a file here, put `ardieworks-sync: skip` in it.)'), false);
+  assert.equal(isPinnedText(''), false);
+  assert.equal(isPinnedText(null), false);
+});
+
+test('an app CLAUDE.md that only documents the pin phrase still gets HQ blocks', () => {
+  const app = mkdtempSync(path.join(os.tmpdir(), 'aw-sync-'));
+  mkdirSync(path.join(app, '.claude', 'agents'), { recursive: true });
+  writeFileSync(path.join(app, 'CLAUDE.md'), '# App\nTo pin a file, put `ardieworks-sync: skip` in it.\n');
+  const log = applyHarness(app);
+  assert.ok(!log.some((l) => l.includes('pinned') && l.includes('CLAUDE.md')));
+  const md = readFileSync(path.join(app, 'CLAUDE.md'), 'utf8');
+  assert.match(md, /To pin a file, put `ardieworks-sync: skip` in it\./);
+  assert.match(md, /<!-- ardieworks:token-budget -->/);
 });
