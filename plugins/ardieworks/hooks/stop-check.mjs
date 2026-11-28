@@ -3,8 +3,11 @@
 //
 // Before Claude may say it's done, run the app's own checks: typecheck, lint,
 // test and build (whichever the app's package.json has). If one fails, Claude
-// is sent back with the error to fix it. Fail-soft by design:
+// is sent back with the error to fix it. A Flutter app (pubspec.yaml, no
+// package.json) gets only `flutter analyze`: its tests and build are slow
+// and CI runs them on every PR. Fail-soft by design:
 //   - no package.json, no scripts, or no node_modules -> nothing to check
+//   - Flutter app without flutter on PATH            -> nothing to check
 //   - nothing changed since this session started, or since the last
 //     passing check                                   -> skipped (fast)
 //   - after 3 failed rounds in a row Claude may stop, with a visible warning
@@ -24,6 +27,12 @@ import path from 'node:path';
 const DEFAULT_SCRIPTS = ['typecheck', 'lint', 'test', 'build'];
 const MAX_ROUNDS = 3;
 const PER_SCRIPT_TIMEOUT_MS = 4 * 60 * 1000;
+
+// Is an executable with this name on PATH? (No spawn: `flutter --version` is slow.)
+function onPath(cmd) {
+  const exts = process.platform === 'win32' ? ['.bat', '.cmd', '.exe', ''] : [''];
+  return (process.env.PATH || '').split(path.delimiter).some((d) => d && exts.some((e) => existsSync(path.join(d, cmd + e))));
+}
 
 function readStdin() {
   return new Promise((resolve) => {
@@ -80,6 +89,20 @@ export function pickScripts(pkg, config) {
   });
 }
 
+// The commands to run, in order: the app's package.json scripts, or for a
+// Flutter app (pubspec.yaml, no package.json) just `flutter analyze`.
+export function checksFor(dir, config = {}) {
+  let pkg = null;
+  try { pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')); } catch { /* none */ }
+  if (!pkg) {
+    if (!existsSync(path.join(dir, 'pubspec.yaml')) || !onPath('flutter')) return [];
+    return [{ cmd: 'flutter', args: ['analyze'] }];
+  }
+  if (!existsSync(path.join(dir, 'node_modules'))) return []; // not installed here; CI still builds
+  const pm = runner(dir);
+  return pickScripts(pkg, config).map((name) => ({ cmd: pm, args: ['run', name] }));
+}
+
 async function main() {
   const dir = process.env.CLAUDE_PROJECT_DIR || process.cwd();
   if (process.argv.includes('--plugin')) {
@@ -104,19 +127,17 @@ async function main() {
     return;
   }
 
-  let pkg; try { pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')); } catch { return; }
   let config = {}; try { config = JSON.parse(readFileSync(path.join(dir, '.claude', 'ardieworks.json'), 'utf8')); } catch { /* defaults */ }
   if (config?.stopCheck?.enabled === false) return;
-  const scripts = pickScripts(pkg, config);
-  if (!scripts.length) return;
-  if (!existsSync(path.join(dir, 'node_modules'))) return; // not installed here; CI still builds
+  const checks = checksFor(dir, config);
+  if (!checks.length) return;
 
   const fp = fingerprint(dir);
   if (fp && (state.passed === fp || state.baselines?.[sid] === fp)) return;
 
-  const pm = runner(dir);
-  for (const name of scripts) {
-    const r = spawnSync(pm, ['run', name], {
+  for (const { cmd, args } of checks) {
+    const label = [cmd, ...args].join(' ');
+    const r = spawnSync(cmd, args, {
       cwd: dir,
       encoding: 'utf8',
       env: { ...process.env, CI: '1', FORCE_COLOR: '0', NO_COLOR: '1' },
@@ -131,13 +152,13 @@ async function main() {
     save(sf, { ...state, rounds });
     if (rounds > MAX_ROUNDS) {
       process.stdout.write(JSON.stringify({
-        systemMessage: `ArdieWorks stop check: \`${pm} run ${name}\` still ${why} after ${MAX_ROUNDS} tries. Stopping anyway; this change is NOT ready to preview.`,
+        systemMessage: `ArdieWorks stop check: \`${label}\` still ${why} after ${MAX_ROUNDS} tries. Stopping anyway; this change is NOT ready to preview.`,
       }));
       return;
     }
     process.stdout.write(JSON.stringify({
       decision: 'block',
-      reason: `ArdieWorks stop check: \`${pm} run ${name}\` ${why}. Fix it before finishing (or, if this failure has nothing to do with your change, say so plainly to Ardie). Last lines:\n${out}`,
+      reason: `ArdieWorks stop check: \`${label}\` ${why}. Fix it before finishing (or, if this failure has nothing to do with your change, say so plainly to Ardie). Last lines:\n${out}`,
     }));
     return;
   }
