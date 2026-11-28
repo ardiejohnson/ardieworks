@@ -1,0 +1,39 @@
+{
+  "description": "ArdieWorks guardrails: block dangerous commands and live-database writes; check the build before Claude says it's done. Each defers to a repo's own synced copy in .claude/hooks/ when present.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|mcp__.*[Ss]upabase.*__(apply_migration|execute_sql|deploy_edge_function)|mcp__.*[Gg]it[Hh]ub.*__(push_files|create_or_update_file|delete_file|merge_pull_request)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs\" --plugin",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/stop-check.mjs\" --plugin",
+            "timeout": 900
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/stop-check.mjs\" --plugin --session-start",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

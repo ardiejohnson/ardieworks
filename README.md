@@ -23,7 +23,8 @@ In any Claude Code session:
 
 After that, every project on the machine has the full agency (frontend-builder,
 backend-supabase, reviewer, preview, promote, new-app, launch) plus all the
-skills. To pick up updates later: `/plugin marketplace update ardieworks`.
+skills and guardrail hooks. To pick up updates later: `/plugin marketplace update ardieworks`,
+then `/plugin update ardieworks` (bump `version` in plugin.json whenever you ship a change, or installs stay on the old one).
 
 Web and phone sessions get the agency from each repo's own `.claude/` folder.
 The `sync-template` GitHub Action keeps `app-template` fresh automatically —
@@ -35,6 +36,13 @@ fallback:
 ./scripts/sync-template.sh /path/to/app-template
 ```
 
+Existing app repos (laptop, needs `gh` signed in):
+
+```
+./scripts/sync-agents.sh                          # dry run: what would change, everywhere
+./scripts/sync-agents.sh --repo svg-maker-app --apply   # one repo, opens a PR
+```
+
 ## Layout
 
 | Path | What it is |
@@ -42,8 +50,11 @@ fallback:
 | `CLAUDE.md` | Canonical portfolio conventions (stack, shipping rules, repo↔subdomain table) |
 | `plugins/ardieworks/agents/` | The agency: builder, backend, reviewer, preview, promote, new-app, **launch** |
 | `plugins/ardieworks/skills/` | The skills: **go-live**, **audit-app**, **starting-an-app-from-chat**, **portfolio-status**, **fewer-prompts** |
-| `template/` | Files every new app is born with: CI workflow, permissions allowlist, the HomeButton pill (React + static) |
+| `plugins/ardieworks/hooks/` | Guardrail hooks: `guard.mjs` (blocks risky commands and live-database writes) and `stop-check.mjs` (build/lint/tests before "done"). See CLAUDE.md, Guardrails |
+| `template/` | Files every new app is born with: CI workflow, permissions allowlist + hooks block, the HomeButton pill (React + static) |
 | `scripts/sync-template.sh` | Pushes canonical files into `app-template` |
+| `scripts/sync-agents.sh` | Brings existing app repos up to date (dry run by default; `--repo NAME --apply` opens a PR) |
+| `tests/` | Tests for the hooks and the sync merge: `node --test tests/*.test.mjs` |
 | `.github/workflows/sync-template.yml` | Auto-opens the app-template sync PR when canonical files change |
 
 ## The agents
