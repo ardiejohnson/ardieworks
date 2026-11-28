@@ -124,6 +124,14 @@ If the guard blocks something you genuinely need, say what and why to Ardie;
 don't look for a way around it.
 <!-- /ardieworks:guardrails -->
 
+<!-- ardieworks:token-budget -->
+## Token budget (so the weekly plan limit lasts)
+- Routine work goes to the agents, which run on cheaper models: preview on Haiku; frontend-builder, backend-supabase, reviewer, promote, new-app and launch on Sonnet. Lint and test fixes, docs, previews and launch checks never need the top model.
+- The main session (the top model) keeps planning, architecture decisions, and the review of a worker's diff.
+- Escalate back to the main session when a bug survives two honest fix attempts, a change needs a real design or data-model decision, or it touches RLS policies or existing user data in production.
+- Read big files in pieces (grep, head, line ranges); never dump lockfiles, whole docs pages or full diffs into the conversation.
+<!-- /ardieworks:token-budget -->
+
 ## The agents
 Canonical in the `ardieworks` repo under `plugins/ardieworks/agents/`; app repos carry a synced copy in `.claude/agents/`. Delegate to them by role:
 - **frontend-builder** — all UI and client-side feature work. Reads `DESIGN.md` and runs the **app-design** skill before styling anything.
