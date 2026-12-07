@@ -2,12 +2,9 @@
 # (ArdieWorks = the agentic system that builds, previews, and ships these apps.)
 
 <!-- ardieworks:stop-rules -->
-## STOP rules (shared by every repo)
+## Fable decides, cheaper models build
 
-6. **Fable decides, Opus builds (Ardie, 2026-11-05).** In a Fable session, every build,
-   research pass, deploy-and-verify and bulk edit goes to an Opus worker (the Agent tool,
-   `model: opus`). Fable itself does only what needs the conversation: decisions, reviewing a
-   worker's diff, merges, prod steps, and talking to Ardie. Ardie should never have to ask.
+**Fable decides, cheaper models build (Ardie, 2026-11-05; clarified 2026-12-07).** In a Fable session, Fable does only what needs the conversation: decisions, planning, reviewing a worker's diff, merges, prod steps, and talking to Ardie. Every build, research pass, verification, deploy-and-verify and bulk edit goes to a worker on a cheaper model (the Agent tool): Opus for the hard builds and reviews, Sonnet or Haiku for routine work, as the Token budget section says. Ardie should never have to ask.
 <!-- /ardieworks:stop-rules -->
 
 This file records the conventions for my personal app portfolio. Each app is its
