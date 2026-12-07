@@ -1,6 +1,15 @@
 # ArdieWorks — Ardie Johnson's App Portfolio
 # (ArdieWorks = the agentic system that builds, previews, and ships these apps.)
 
+<!-- ardieworks:stop-rules -->
+## STOP rules (shared by every repo)
+
+6. **Fable decides, Opus builds (Ardie, 2026-11-05).** In a Fable session, every build,
+   research pass, deploy-and-verify and bulk edit goes to an Opus worker (the Agent tool,
+   `model: opus`). Fable itself does only what needs the conversation: decisions, reviewing a
+   worker's diff, merges, prod steps, and talking to Ardie. Ardie should never have to ask.
+<!-- /ardieworks:stop-rules -->
+
 This file records the conventions for my personal app portfolio. Each app is its
 own GitHub repo under the `ardiejohnson` account and deploys to its own subdomain
 of **ardiejohnson.com**. The apex domain is a landing site that links to the apps.
