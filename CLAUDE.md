@@ -1,6 +1,12 @@
 # ArdieWorks — Ardie Johnson's App Portfolio
 # (ArdieWorks = the agentic system that builds, previews, and ships these apps.)
 
+<!-- ardieworks:stop-rules -->
+## Fable decides, cheaper models build
+
+**Fable decides, cheaper models build (Ardie, 2026-11-05; clarified 2026-12-07).** In a Fable session, Fable does only what needs the conversation: decisions, planning, reviewing a worker's diff, merges, prod steps, and talking to Ardie. Every build, research pass, verification, deploy-and-verify and bulk edit goes to a worker on a cheaper model (the Agent tool): Opus for the hard builds and reviews, Sonnet or Haiku for routine work, as the Token budget section says. Ardie should never have to ask.
+<!-- /ardieworks:stop-rules -->
+
 This file records the conventions for my personal app portfolio. Each app is its
 own GitHub repo under the `ardiejohnson` account and deploys to its own subdomain
 of **ardiejohnson.com**. The apex domain is a landing site that links to the apps.
